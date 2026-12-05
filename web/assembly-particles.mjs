@@ -122,7 +122,7 @@ export function particleDisplay(overlay,{seed,reduced,giant}){
         bindEdgeTargets(msg.bind);
         break;
       case 'lock': locked=true;yaw=msg.yaw;break;
-      case 'scan': revealing=true;progress=msg.progress;yaw=msg.yaw;bow=msg.high;stern=msg.low;break;
+      case 'scan': locked=true;revealing=true;progress=msg.progress;yaw=msg.yaw;bow=msg.high;stern=msg.low;break;
       case 'end':closed=true;cancelAnimationFrame(raf);break;
     }
   };

@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shipyard · 飞船视口</title>
 <link rel="icon" type="image/svg+xml" href="./assets/shipyard.svg">
 <link rel="stylesheet" href="./shipyard.css?v=scan-progress">
-<canvas></canvas><canvas id="assembly" aria-hidden="true"></canvas><script type="module" src="./assembly.mjs?v=outer-drift"></script><header><i class="ship-mark" aria-hidden="true"></i><strong>SHIPYARD</strong><span class="view-name">舰船展示</span> <span id="fps">60 FPS</span></header><div class="rails" aria-hidden="true"></div><section class="identity"><div class="plan" aria-label="当前船体俯视图"><img id="planImage" alt="船体俯视轮廓"><i id="planScan" hidden></i></div><div class="serial">SEED <span id="serial"></span></div><h1 id="current"></h1></section><aside id="loading" aria-label="模型加载"><div><span id="loadStage" role="status">下载几何引擎</span><output id="loadCount">0%</output></div><progress max="1" value="0" aria-label="几何引擎下载进度"></progress></aside><div id="bearing" aria-label="观测方位"><span></span><output></output></div><footer role="status"></footer>
+<canvas></canvas><canvas id="assembly" aria-hidden="true"></canvas><script type="module" src="./assembly.mjs?v=scan-handoff"></script><header><i class="ship-mark" aria-hidden="true"></i><strong>SHIPYARD</strong><span class="view-name">舰船展示</span> <span id="fps">60 FPS</span></header><div class="rails" aria-hidden="true"></div><section class="identity"><div class="plan" aria-label="当前船体俯视图"><img id="planImage" alt="船体俯视轮廓"><i id="planScan" hidden></i></div><div class="serial">SEED <span id="serial"></span></div><h1 id="current"></h1></section><aside id="loading" aria-label="模型加载"><div><span id="loadStage" role="status">下载几何引擎</span><output id="loadCount">0%</output></div><progress max="1" value="0" aria-label="几何引擎下载进度"></progress></aside><div id="bearing" aria-label="观测方位"><span></span><output></output></div><footer role="status"></footer>
 <button id="orbit" hidden type="button" aria-label="自动环绕" aria-pressed="false" title="开始自动环绕"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2.2"/><path d="M19 6c3 .7 3.4 3.2 1.6 5.9-2.5 3.9-9 7.4-14 7.3-4.7 0-5.7-3.2-2.4-7.1C7.3 8.5 12.6 5.9 17 5.8M15 3.2l3.6 2.5-2.5 3.6"/></svg></button>
 <details><summary>生成参数</summary>
 <form><label for="preset">种子预设</label>
@@ -20,4 +20,4 @@
 <div class="actions"><button type="submit">重新生成</button><button type="button" id="random">换随机种子</button></div>
 <button type="button" id="saveShip" disabled>收藏当前飞船</button>
 <button type="button" id="exportShip" disabled>导出 glTF</button>
-</form></details><script type="module" src="./main.mjs?v=outer-drift"></script></html>
+</form></details><script type="module" src="./main.mjs?v=scan-handoff"></script></html>

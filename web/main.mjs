@@ -1,6 +1,6 @@
 import {buildPlan,updateBearing} from './editions.mjs?v=controls3';
 import {idleGlow,glowCachePixelBudget} from './idle-glow.mjs?v=compositor4';
-import {scanAssembly,endAssembly,assemblyCameraYaw,revealAssembly,hasAssemblyScan} from './assembly.mjs?v=outer-drift';
+import {scanAssembly,endAssembly,assemblyCameraYaw,revealAssembly,hasAssemblyScan} from './assembly.mjs?v=scan-handoff';
 import {layoutIndex,shipName,layouts,basePaint,customPaint,paintHex} from './seed.mjs';
 import {stageFloor} from './stage.mjs';
 import {finishes} from './finishes.mjs';
@@ -43,7 +43,12 @@ const shipReady=new Promise((resolve,reject)=>{
     }
     worker.terminate();
     if(data.error)reject(Error(data.error));
-    else {scanAssembly(data);buildPlan(data.parts);showModelProgress(workerJobs);resolve(data)}
+    else {
+      scanAssembly(data);
+      if(document.documentElement.dataset.edition==='yard')buildPlan(data.parts);
+      showModelProgress(workerJobs);
+      resolve(data);
+    }
   };
 });
 const gpuTiming=new URLSearchParams(location.search).get('gpuTiming')==='1';
@@ -126,7 +131,7 @@ Promise.all([shipReady,rendererPromise]).then(async ([data,renderer])=>{
     showModelProgress(workerJobs+2);
     const lightingReady=performance.now();
     const scanPresentation=showroom && hasAssemblyScan();
-    renderer.setCamera({yaw:await assemblyCameraYaw(),pitch:32,distance:(options.layout??layoutIndex(seed))===8?21:7.2});
+    renderer.setCamera({yaw:assemblyCameraYaw(),pitch:32,distance:(options.layout??layoutIndex(seed))===8?21:7.2});
     // The showroom uses reflected geometry below a translucent floor. Keep its
     // camera on the viewing side, including at maximum orbit distance.
     renderer.enableOrbitControls(showroom ? {onChange(camera){

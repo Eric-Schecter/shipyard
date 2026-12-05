@@ -1,6 +1,6 @@
 import {assemblyMask,canvasAssemblyMask} from './assembly-mask.mjs?v=all-ships2';
 import {layoutIndex,presetSeeds} from './seed.mjs';
-import {particleDisplay,orbitYaw} from './assembly-particles.mjs?v=outer-drift';
+import {particleDisplay,orbitYaw} from './assembly-particles.mjs?v=scan-handoff';
 import {hullCloud} from './point-cloud.mjs';
 
 const overlay=document.querySelector('#assembly');
@@ -18,7 +18,7 @@ const giant=layout===8;
 const config={giant,seed,reduced};
 let worker,update,visibleSince=Infinity,exact=false,closed=false,mask,skipRequested=false,yaw=48;
 if(overlay.transferControlToOffscreen && window.Worker){
-  worker=new Worker('./assembly-particle-worker.mjs?v=outer-drift',{type:'module'});
+  worker=new Worker('./assembly-particle-worker.mjs?v=scan-handoff',{type:'module'});
   const canvas=overlay.transferControlToOffscreen();
   worker.postMessage({type:'init',canvas,...config},[canvas]);
   update=msg=>worker.postMessage(msg);
@@ -63,13 +63,13 @@ function skip(event){
 }
 export function assemblyCameraYaw(){
   yaw=reduced || !Number.isFinite(visibleSince)?48:orbitYaw((performance.timeOrigin+performance.now()-visibleSince)/1000,giant);
-  update({type:'lock',yaw});return yaw;
+  return yaw;
 }
 export function hasAssemblyScan(){return Boolean(mask) && !closed}
 export async function revealAssembly(renderer,onProgress,holdFrame){
   if(!mask || reduced || closed){finish();return}
   let progress=0;
-  const initial=yaw, distance=renderer.getCamera().distance;
+  const initial=assemblyCameraYaw(), distance=renderer.getCamera().distance;
   let previous=performance.now();
   const duration=3600;
   
@@ -77,30 +77,26 @@ export async function revealAssembly(renderer,onProgress,holdFrame){
   try{
     do{
       const now=performance.now();
-      const t=Math.min(1,progress+Math.min(100,now-previous)/duration);
+      const t=Math.min(1.25,progress+Math.min(100,now-previous)/duration);
       previous=now;
-      const next=initial+30*t;
+      // Continue moving through the stern afterglow, easing to rest on the final pose.
+      const tail=Math.max(0,(t-1)*4);
+      const next=initial+30*(Math.min(1,t)+.25*(tail-.5*tail*tail));
       renderer.setCamera({yaw:next,pitch:32,distance});
-      const lastScanFrame=t>=1 || skipRequested;
+      const lastScanFrame=t>=1.25 || skipRequested;
       await renderer.drawFrame(lastScanFrame ? holdFrame : undefined);
-      yaw=next;progress=t;onProgress?.(t);
+      if(progress<1)onProgress?.(Math.min(1,t));
+      yaw=next;progress=t;
       update({type:'scan',progress,yaw,low:mask.low,high:mask.high});
       mask.draw(yaw,distance,progress);
       overlay.style.background='transparent';
-      if(t>=1 || skipRequested){
+      if(lastScanFrame || skipRequested){
         // A click may arrive while the scan frame is already on the GPU.
         if(!lastScanFrame)await renderer.drawFrame(holdFrame);
         break;
       }
       await new Promise(requestAnimationFrame);
     }while(!closed);
-    // Let the last stern creases finish the same decay as those near the bow.
-    const tailStart=performance.now();
-    while(!closed && !skipRequested && progress<1.25){
-      await new Promise(requestAnimationFrame);
-      progress=1+(performance.now()-tailStart)/duration;
-      mask.draw(yaw,distance,progress);
-    }
   }finally{finish()}
 }
 export const endAssembly=finish;
