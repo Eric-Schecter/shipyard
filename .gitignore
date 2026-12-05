@@ -1,0 +1,6 @@
+build/
+web/vendor/nova/
+web/vendor/.nova-install.*/
+
+node_modules/
+.DS_Store
