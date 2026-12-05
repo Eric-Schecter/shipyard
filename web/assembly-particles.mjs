@@ -19,7 +19,7 @@ export function particleDisplay(overlay,{seed,reduced,giant}){
 
   // The second section of the cloud contains samples of actual mesh creases.
   // Limit attraction to a local 3-D neighborhood so opposite decks stay separate.
-  function bindEdgeTargets(){
+  function bindEdgeTargets(bind){
     const cell=(bow-stern)*.055;
     if(!(cell>0))return;
     const buckets=new Map();
@@ -29,7 +29,10 @@ export function particleDisplay(overlay,{seed,reduced,giant}){
       if(!buckets.has(k))buckets.set(k,[]);
       buckets.get(k).push(p);
     }
-    for(const p of points.slice(0,surfaceCount)){
+    for(let index=0;index<Math.min(surfaceCount,points.length);index++){
+      const halo=index%6===0;
+      if(!bind && !halo)continue;
+      const p=points[index];
       const x=Math.floor(p.x/cell),y=Math.floor(p.y/cell),z=Math.floor(p.z/cell);
       let best=cell*cell;
       for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
@@ -37,8 +40,13 @@ export function particleDisplay(overlay,{seed,reduced,giant}){
         if(!nearby)continue;
         for(const q of nearby){
           const d=(q.x-p.x)**2+(q.y-p.y)**2+(q.z-p.z)**2;
-          if(d<best){best=d;p.target=q}
+          if(d<best){best=d;if(bind)p.target=q}
         }
+      }
+      if(halo){
+        // Keep the original motion next to a crease, then ease into the wider orbit.
+        const clearance=Math.max(0,Math.min(1,(Math.sqrt(best)/span-.004)/.012));
+        p.haloGain=clearance*clearance*(3-2*clearance);
       }
     }
   }
@@ -70,7 +78,8 @@ export function particleDisplay(overlay,{seed,reduced,giant}){
       // Work in hull coordinates so a moving camera sees the drift from the correct side.
       const wave=seconds*.93+p.flowPhase,orbit=seconds*p.speed+p.angle;
       const settleAtFront=revealing?Math.max(0,Math.min(1,(distance-.085)/.17)):1;
-      const radius=reduced?0:span*(edge?.0025:halo?.031:.011)*(1+settle)*settleAtFront;
+      const gain=halo && !reduced?(p.haloGain??0)*settleAtFront:0;
+      const radius=reduced?0:span*(edge?.0025:halo?.031+.05*gain:.011)*(1+settle)*settleAtFront;
       const dx=radius*(.65*Math.cos(orbit)+.35*Math.sin(wave));
       const dy=radius*(.7*Math.sin(orbit*1.31+p.angle)+.3*Math.sin(wave*.83));
       const dz=radius*(.65*Math.sin(orbit)+.35*Math.cos(wave*1.17));
@@ -89,9 +98,9 @@ export function particleDisplay(overlay,{seed,reduced,giant}){
       }
       const px=w*.5+(x+(tx-x)*pull)*scale;
       const py=h*.5+(y+(ty-y)*pull)*scale;
-      ctx.globalAlpha=remaining*Math.min(1,(edge?.68:.30)+((giant?21:7.2)-depth)*(giant?.035:.09)+pulse*.48+pull*.26);
+      ctx.globalAlpha=remaining*Math.min(1,(edge?.68:.30)+gain*.14+((giant?21:7.2)-depth)*(giant?.035:.09)+pulse*.48+pull*.26);
       ctx.fillStyle=pulse>.28 || pull>.65?'#b9fff0':edge?'#9ed7d5':halo?'#79a8b4':'#86c5c4';
-      const size=pulse>.28 || pull>.65?2.1:edge?1.35:halo?1.25:1.55;
+      const size=pulse>.28 || pull>.65?2.1:edge?1.35:halo?1.25+.4*gain:1.55;
       if(pull>0 && pull<1){
         const dx=(x-tx)*scale,dy=(y-ty)*scale;
         const tail=Math.min(.26,5/Math.max(1,Math.hypot(dx,dy)))*4*pull*(1-pull);
@@ -110,7 +119,7 @@ export function particleDisplay(overlay,{seed,reduced,giant}){
       case 'cloud':
         visibleSince=msg.visibleSince;scan=msg.scan;
         project(msg.cloud,msg.ratio);
-        if(msg.bind)bindEdgeTargets();
+        bindEdgeTargets(msg.bind);
         break;
       case 'lock': locked=true;yaw=msg.yaw;break;
       case 'scan': revealing=true;progress=msg.progress;yaw=msg.yaw;bow=msg.high;stern=msg.low;break;

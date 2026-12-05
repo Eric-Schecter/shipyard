@@ -1,6 +1,6 @@
 import {buildPlan,updateBearing} from './editions.mjs?v=controls3';
 import {idleGlow,glowCachePixelBudget} from './idle-glow.mjs?v=compositor4';
-import {scanAssembly,endAssembly,assemblyCameraYaw,revealAssembly,hasAssemblyScan} from './assembly.mjs?v=hull-drift';
+import {scanAssembly,endAssembly,assemblyCameraYaw,revealAssembly,hasAssemblyScan} from './assembly.mjs?v=outer-drift';
 import {layoutIndex,shipName,layouts,basePaint,customPaint,paintHex} from './seed.mjs';
 import {stageFloor} from './stage.mjs';
 import {finishes} from './finishes.mjs';

@@ -1,6 +1,6 @@
 import {assemblyMask,canvasAssemblyMask} from './assembly-mask.mjs?v=all-ships2';
 import {layoutIndex,presetSeeds} from './seed.mjs';
-import {particleDisplay,orbitYaw} from './assembly-particles.mjs?v=hull-drift';
+import {particleDisplay,orbitYaw} from './assembly-particles.mjs?v=outer-drift';
 import {hullCloud} from './point-cloud.mjs';
 
 const overlay=document.querySelector('#assembly');
@@ -18,7 +18,7 @@ const giant=layout===8;
 const config={giant,seed,reduced};
 let worker,update,visibleSince=Infinity,exact=false,closed=false,mask,skipRequested=false,yaw=48;
 if(overlay.transferControlToOffscreen && window.Worker){
-  worker=new Worker('./assembly-particle-worker.mjs?v=hull-drift',{type:'module'});
+  worker=new Worker('./assembly-particle-worker.mjs?v=outer-drift',{type:'module'});
   const canvas=overlay.transferControlToOffscreen();
   worker.postMessage({type:'init',canvas,...config},[canvas]);
   update=msg=>worker.postMessage(msg);
