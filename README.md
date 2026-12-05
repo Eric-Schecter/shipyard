@@ -14,7 +14,7 @@ Generate repeatable spacecraft from a seed. Choose a hull or grow one freely, th
 - **Desktop:** After installing the Web SDK above, run `npm install` and `npm start` in `desktop/web-shell`. On macOS, run `tools/build-web-desktop.sh` from the project root to build the app bundle.
 - **Presets:** To rebuild the bundled meshes and particle silhouettes after editing the generator, run `node tools/bake-web-presets.mjs` from the project root.
 
-Preset hulls can change proportions and symmetry without loading OCCT. Custom geometry loads the compressed OCCT engine on demand.
+A progress bar tracks the initial geometry engine download. Later visits can reuse the cached engine. Presets change proportions and symmetry directly on the mesh, while custom hulls use OCCT.
 
 ## Dependencies and reference
 

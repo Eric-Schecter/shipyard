@@ -18,7 +18,10 @@ async function serve(req, res) {
     }
     const pathname = decodeURIComponent(new URL(req.url, origin).pathname);
     const file = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
-    if (!file.startsWith(root + path.sep) || !(await stat(file)).isFile()) throw Error();
+    if (!file.startsWith(root + path.sep)) throw Error();
+    const entry = await stat(file);
+    if (!entry.isFile()) throw Error();
+    res.setHeader('Content-Length', entry.size);
     res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
     const stream = createReadStream(file);
     stream.on('error', () => res.destroy());

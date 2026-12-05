@@ -25,3 +25,7 @@ echo "Installed Nova Web SDK $version"
 
 # Serve a compact OCCT payload even on static hosts without transfer compression.
 gzip -9nc web/vendor/occt/opencascade.full.wasm > web/vendor/occt/opencascade.full.wasm.gzip
+engine=web/vendor/occt/opencascade.full.wasm
+printf '{"version":"%s","packed":%d,"raw":%d}\n' \
+  "$(shasum -a 256 "$engine" | cut -d ' ' -f 1)" \
+  "$(wc -c < "$engine.gzip")" "$(wc -c < "$engine")" > web/vendor/occt/download.json

@@ -6,3 +6,4 @@ node_modules/
 .DS_Store
 
 web/vendor/occt/*.wasm.gzip
+web/vendor/occt/download.json

@@ -9,11 +9,30 @@ const canvas=document.querySelector('canvas'), status=document.querySelector('fo
 const loading=document.querySelector('#loading');
 const scanProgress=loading.querySelector('progress');
 const scanPercent=document.querySelector('#loadCount');
-const start=performance.now(), worker=new Worker('./worker.mjs?v=base-mesh',{type:'module'});
+const start=performance.now(), worker=new Worker('./worker.mjs?v=preload-progress',{type:'module'});
 const shipReady=new Promise((resolve,reject)=>{
   worker.onerror=e=>{worker.terminate();reject(Error(e.message))};
   worker.onmessage=({data})=>{
-    if(data.stage)return;
+    if(data.download){
+      const {loaded,total}=data.download;
+      document.querySelector('#loadStage').textContent='下载几何引擎';
+      scanProgress.hidden=false;
+      scanProgress.setAttribute('aria-label','几何引擎下载进度');
+      if(total>0){
+        scanProgress.value=Math.min(1,loaded/total);
+        scanPercent.value=Math.floor(100*scanProgress.value)+'%';
+      }else{
+        scanProgress.removeAttribute('value');
+        scanPercent.value=(loaded/1048576).toFixed(1)+' MiB';
+      }
+      return;
+    }
+    if(data.stage){
+      document.querySelector('#loadStage').textContent=data.stage;
+      scanProgress.hidden=true;
+      scanPercent.value='';
+      return;
+    }
     worker.terminate();
     if(data.error)reject(Error(data.error));
     else {scanAssembly(data);buildPlan(data.parts);resolve(data)}
@@ -260,6 +279,8 @@ Promise.all([shipReady,rendererPromise]).then(async ([data,renderer])=>{
         first=false;const firstFrameMs=end-start;
         if(hasAssemblyScan()){
           document.querySelector('#loadStage').textContent='装甲扫描';
+          scanProgress.value=0;
+          scanProgress.setAttribute('aria-label','装甲扫描进度');
           scanProgress.hidden=false;
           scanPercent.value='0%';
         }

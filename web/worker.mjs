@@ -10,6 +10,30 @@ async function presetParts(seed){
   return new Response(stream).json();
 }
 
+const engineURL=name=>new URL('./vendor/occt/'+name,import.meta.url).href;
+
+async function downloadEngine(packed,manifest){
+  const file='opencascade.full.wasm'+(packed?'.gzip':'');
+  const response=await fetch(engineURL(file)+(manifest?'?v='+manifest.version:''),{cache:manifest?'force-cache':'default'});
+  if(!response.ok)throw Error('几何引擎下载失败：HTTP '+response.status);
+  // fetch exposes decoded bytes when the server adds a transport encoding.
+  const total=manifest?.[packed?'packed':'raw'] || (!response.headers.get('Content-Encoding') && Number(response.headers.get('Content-Length')));
+  const reader=response.body.getReader(), chunks=[];
+  let loaded=0,lastUpdate=-Infinity;
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    chunks.push(value);loaded+=value.byteLength;
+    const now=performance.now();
+    if(now-lastUpdate>=80){
+      self.postMessage({download:{loaded,total}});
+      lastUpdate=now;
+    }
+  }
+  self.postMessage({download:{loaded,total:loaded}});
+  return new Blob(chunks);
+}
+
 async function sendShip(parts,stats,reducedMotion,mirror=false){
   const cloud=hullCloud(parts);
   if(mirror){
@@ -38,30 +62,34 @@ self.onmessage=async({data})=>{
     const layout=data.seed===3701?-1:layoutIndex(data.seed);
     // These settings operate on the finished mesh. Hull construction and paint
     // overrides still go through the generator for the requested seed.
-    if(presetSeeds.includes(data.seed) && layout!==8 && (options.layout??layout)===layout &&
-       Object.keys(options).every(key=>['layout','symmetry','ratio'].includes(key))){
-      try {
-        self.postMessage({stage:'读取预设模型'});
-        const base=await presetParts(data.seed);
-        const loaded=performance.now();
-        const parts=batchStaticParts(finishShip(base,data.seed,options));
-        await sendShip(parts,{source:'preset',loadMs:loaded-start,generateMs:performance.now()-loaded},data.reducedMotion,options.symmetry==='mirror');
-        return;
-      } catch { /* Recover using OCCT if the packaged preset cannot be decoded. */ }
+    const usePreset=presetSeeds.includes(data.seed) && layout!==8 && (options.layout??layout)===layout &&
+      Object.keys(options).every(key=>['layout','symmetry','ratio'].includes(key));
+    const preset=usePreset?presetParts(data.seed).catch(()=>null):null;
+    const manifest=await fetch(engineURL('download.json'),{cache:'no-cache'})
+      .then(response=>response.ok?response.json():null).catch(()=>null);
+    let packed=typeof DecompressionStream!=='undefined';
+    let engine;
+    if(packed){
+      try {engine=await downloadEngine(true,manifest)}
+      catch {packed=false}
     }
-    self.postMessage({stage:'加载几何引擎'});
+    if(!packed)engine=await downloadEngine(false,manifest);
+    const base=await preset;
+    self.postMessage({stage:'生成模型'});
+    if(base){
+      const loaded=performance.now();
+      const parts=batchStaticParts(finishShip(base,data.seed,options));
+      await sendShip(parts,{source:'preset',loadMs:loaded-start,generateMs:performance.now()-loaded},data.reducedMotion,options.symmetry==='mirror');
+      return;
+    }
     const {default:init}=await import('./vendor/occt/opencascade.full.js');
-    const locateFile=name=>new URL('./vendor/occt/'+name,import.meta.url).href;
     let wasmBinary;
-    if(typeof DecompressionStream!=='undefined'){
-      try {
-        const packed=await fetch(locateFile('opencascade.full.wasm.gzip'));
-        if(packed.ok)wasmBinary=await new Response(packed.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-      } catch { /* The original SDK binary also works on unprepared local hosts. */ }
+    if(packed){
+      try {wasmBinary=await new Response(engine.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
+      catch {engine=await downloadEngine(false,manifest);self.postMessage({stage:'生成模型'})}
     }
-    const oc=await init({locateFile,...(wasmBinary?{wasmBinary}:{})});
+    const oc=await init({locateFile:engineURL,wasmBinary:wasmBinary??await engine.arrayBuffer()});
     const ready=performance.now();
-    self.postMessage({stage:'生成船体几何'});
     const parts=batchStaticParts(generate(oc,data.seed,data.options));
     await sendShip(parts,{source:'occt',loadMs:ready-start,generateMs:performance.now()-ready},data.reducedMotion,data.options?.symmetry==='mirror');
   } catch(e){self.postMessage({error:String(e)})}
