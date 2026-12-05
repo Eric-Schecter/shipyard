@@ -3,14 +3,18 @@ export const orbitYaw=(seconds,giant)=>giant?72+seconds*(78/4.5):48+seconds*14;
 export function particleDisplay(overlay,{seed,reduced,giant}){
   const ctx=overlay.getContext('2d');
   let size={w:1,h:1,dpr:1},points=[],bow=1,stern=-1,yaw=48,closed=false;
+  let span=1;
   let locked=false,revealing=false,scan=false,progress=0,visibleSince=Infinity,raf;
   function project(cloud,aspect){
     points=[];bow=-Infinity;stern=Infinity;
     for(let i=0;i<cloud.length;i+=3){
       const z=cloud[i+2]/1024*Math.min(1,aspect);bow=Math.max(bow,z);stern=Math.min(stern,z);
-      points.push({x:cloud[i]/1024*Math.min(1,1/aspect),y:cloud[i+1]/1024,
-        z:cloud[i+2]/1024*Math.min(1,aspect),angle:(i/3*2.39996+seed*.01)%(Math.PI*2)});
+      const index=i/3,angle=(index*2.39996+seed*.01)%(Math.PI*2);
+      const x=cloud[i]/1024*Math.min(1,1/aspect),y=cloud[i+1]/1024;
+      points.push({x,y,z,angle,flowPhase:z*1.4+x*.8+y*.5+seed%17,
+        speed:.85+(index%13)*.052});
     }
+    span=Math.max(.001,bow-stern);
   }
 
   // The second section of the cloud contains samples of actual mesh creases.
@@ -55,38 +59,41 @@ export function particleDisplay(overlay,{seed,reduced,giant}){
     const cy=Math.cos(yaw*Math.PI/180),sy=Math.sin(yaw*Math.PI/180);
     const cp=Math.cos(32*Math.PI/180),sp=Math.sin(32*Math.PI/180);
 
-    for(const p of points){
-      const f=p.x*sy+p.z*cy;
-      p.depth=(giant?21:7.2)-f*cp-p.y*sp;
-      p.px=(p.x*cy-p.z*sy)/p.depth;p.py=(f*sp-p.y*cp)/p.depth;
-
-    }
     const front=revealing?progress*1.18-.09:phase;
+    const settle=Math.max(0,1-seconds/(giant?1.6:.5))**2;
     for(let i=0;i<points.length;i++){
-      const {px:x,py:y,depth,angle}=points[i];
-      const edge=i>=surfaceCount;
-      const distance=(bow-points[i].z)/Math.max(.001,bow-stern)-front;
+      const p=points[i],edge=i>=surfaceCount,halo=!edge && i%6===0;
+      const distance=(bow-p.z)/Math.max(.001,bow-stern)-front;
       const remaining=revealing?Math.max(0,Math.min(1,(distance+.085)/.17)):1;
       if(!remaining)continue;
+      // Neighbours follow a shared current while individual phases break up the motion.
+      // Work in hull coordinates so a moving camera sees the drift from the correct side.
+      const wave=seconds*.93+p.flowPhase,orbit=seconds*p.speed+p.angle;
+      const settleAtFront=revealing?Math.max(0,Math.min(1,(distance-.085)/.17)):1;
+      const radius=reduced?0:span*(edge?.0025:halo?.031:.011)*(1+settle)*settleAtFront;
+      const dx=radius*(.65*Math.cos(orbit)+.35*Math.sin(wave));
+      const dy=radius*(.7*Math.sin(orbit*1.31+p.angle)+.3*Math.sin(wave*.83));
+      const dz=radius*(.65*Math.sin(orbit)+.35*Math.cos(wave*1.17));
+      const f=(p.x+dx)*sy+(p.z+dz)*cy;
+      const depth=(giant?21:7.2)-f*cp-(p.y+dy)*sp;
+      const x=((p.x+dx)*cy-(p.z+dz)*sy)/depth,y=(f*sp-(p.y+dy)*cp)/depth;
       const pulse=Math.max(0,1-Math.abs(distance)*16);
-      const settle=reduced?0:Math.max(0,1-seconds/(giant?1.6:.5))**2;
-      // A loose outer cloud travels in small ellipses while most points hold the silhouette.
-      const halo=!edge && i%6===0;
-      const radius=reduced?0:Math.min(w,h)*(edge?.0007:(halo?.026:.004)+settle*.055);
-      const orbit=angle+seconds*(.72+(i%11)*.07);
-      const driftX=radius*(Math.cos(orbit)+.30*Math.sin(seconds*.94+angle));
-      const driftY=radius*(.65*Math.sin(orbit)+.24*Math.sin(orbit*1.41));
       // Arrive at the crease before the leading edge of the armor fade (distance .085).
       const target=points[i].target;
       const t=revealing && target?Math.max(0,Math.min(1,(.255-distance)/.17)):0;
       const pull=t*t*(3-2*t);
-      const px=w*.5+(x+(target?target.px-x:0)*pull)*scale+driftX*(1-pull);
-      const py=h*.5+(y+(target?target.py-y:0)*pull)*scale+driftY*(1-pull);
+      let tx=x,ty=y;
+      if(pull>0){
+        const tf=target.x*sy+target.z*cy,td=(giant?21:7.2)-tf*cp-target.y*sp;
+        tx=(target.x*cy-target.z*sy)/td;ty=(tf*sp-target.y*cp)/td;
+      }
+      const px=w*.5+(x+(tx-x)*pull)*scale;
+      const py=h*.5+(y+(ty-y)*pull)*scale;
       ctx.globalAlpha=remaining*Math.min(1,(edge?.68:.30)+((giant?21:7.2)-depth)*(giant?.035:.09)+pulse*.48+pull*.26);
       ctx.fillStyle=pulse>.28 || pull>.65?'#b9fff0':edge?'#9ed7d5':halo?'#79a8b4':'#86c5c4';
       const size=pulse>.28 || pull>.65?2.1:edge?1.35:halo?1.25:1.55;
       if(pull>0 && pull<1){
-        const dx=x*scale+driftX-target.px*scale,dy=y*scale+driftY-target.py*scale;
+        const dx=(x-tx)*scale,dy=(y-ty)*scale;
         const tail=Math.min(.26,5/Math.max(1,Math.hypot(dx,dy)))*4*pull*(1-pull);
         ctx.beginPath();ctx.moveTo(px+dx*tail,py+dy*tail);ctx.lineTo(px,py);
         ctx.strokeStyle='rgba(139,215,211,.55)';ctx.lineWidth=.8;ctx.stroke();
