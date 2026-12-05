@@ -1,6 +1,6 @@
 import {stageFloor} from './stage.mjs';
 
-export function prepareAssemblyGeometry(parts){
+export function prepareAssemblyGeometry(parts,onProgress){
   const size=parts.reduce((n,p)=>n+p.vertices.length*p.placements.length,0);
   const coords=new Float32Array(size*13);let cursor=0;let low=Infinity,high=-Infinity;
   let halfBeam=0;
@@ -53,6 +53,7 @@ export function prepareAssemblyGeometry(parts){
         low=Math.min(low,h);high=Math.max(high,h);
       }
     }
+    onProgress?.(cursor/coords.length);
   }
   const floor=stageFloor(parts);
   return {coords,low,high,floorY:floor.vertices[0].position[1],reflectivity:1-floor.color[3]};

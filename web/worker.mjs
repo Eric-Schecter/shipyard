@@ -34,6 +34,12 @@ async function downloadEngine(packed,manifest){
   return new Blob(chunks);
 }
 
+// Completed worker jobs: input ready, hull shaped, material batches, point cloud,
+// and (unless reduced motion is enabled) scan geometry.
+function modelProgress(completed){
+  self.postMessage({modelProgress:completed});
+}
+
 async function sendShip(parts,stats,reducedMotion,mirror=false){
   const cloud=hullCloud(parts);
   if(mirror){
@@ -45,11 +51,12 @@ async function sendShip(parts,stats,reducedMotion,mirror=false){
       }
     }
   }
+  modelProgress(4);
   const transfer=[cloud.buffer];
   let assemblyGeometry;
   if(!reducedMotion){
-    const {prepareAssemblyGeometry}=await import('./assembly-geometry.mjs');
-    assemblyGeometry=prepareAssemblyGeometry(parts);
+    const {prepareAssemblyGeometry}=await import('./assembly-geometry.mjs?v=progress');
+    assemblyGeometry=prepareAssemblyGeometry(parts,fraction=>modelProgress(4+fraction));
     transfer.push(assemblyGeometry.coords.buffer);
   }
   self.postMessage({parts,cloud,assemblyGeometry,...stats},transfer);
@@ -75,10 +82,14 @@ self.onmessage=async({data})=>{
     }
     if(!packed)engine=await downloadEngine(false,manifest);
     const base=await preset;
-    self.postMessage({stage:'生成模型'});
+    self.postMessage({modelProgress:0});
     if(base){
       const loaded=performance.now();
-      const parts=batchStaticParts(finishShip(base,data.seed,options));
+      modelProgress(1);
+      const shaped=finishShip(base,data.seed,options);
+      modelProgress(2);
+      const parts=batchStaticParts(shaped);
+      modelProgress(3);
       await sendShip(parts,{source:'preset',loadMs:loaded-start,generateMs:performance.now()-loaded},data.reducedMotion,options.symmetry==='mirror');
       return;
     }
@@ -86,11 +97,15 @@ self.onmessage=async({data})=>{
     let wasmBinary;
     if(packed){
       try {wasmBinary=await new Response(engine.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
-      catch {engine=await downloadEngine(false,manifest);self.postMessage({stage:'生成模型'})}
+      catch {engine=await downloadEngine(false,manifest);self.postMessage({modelProgress:0})}
     }
     const oc=await init({locateFile:engineURL,wasmBinary:wasmBinary??await engine.arrayBuffer()});
     const ready=performance.now();
-    const parts=batchStaticParts(generate(oc,data.seed,data.options));
+    modelProgress(1);
+    const shaped=generate(oc,data.seed,data.options);
+    modelProgress(2);
+    const parts=batchStaticParts(shaped);
+    modelProgress(3);
     await sendShip(parts,{source:'occt',loadMs:ready-start,generateMs:performance.now()-ready},data.reducedMotion,data.options?.symmetry==='mirror');
   } catch(e){self.postMessage({error:String(e)})}
 };

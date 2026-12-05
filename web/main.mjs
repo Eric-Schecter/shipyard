@@ -9,7 +9,17 @@ const canvas=document.querySelector('canvas'), status=document.querySelector('fo
 const loading=document.querySelector('#loading');
 const scanProgress=loading.querySelector('progress');
 const scanPercent=document.querySelector('#loadCount');
-const start=performance.now(), worker=new Worker('./worker.mjs?v=preload-progress',{type:'module'});
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const workerJobs=reducedMotion?4:5;
+function showModelProgress(completed){
+  // After worker preparation, count scene upload, lighting setup and first draw.
+  document.querySelector('#loadStage').textContent='生成模型';
+  scanProgress.hidden=false;
+  scanProgress.setAttribute('aria-label','模型生成进度');
+  scanProgress.value=completed/(workerJobs+3);
+  scanPercent.value=Math.floor(100*scanProgress.value)+'%';
+}
+const start=performance.now(), worker=new Worker('./worker.mjs?v=model-progress',{type:'module'});
 const shipReady=new Promise((resolve,reject)=>{
   worker.onerror=e=>{worker.terminate();reject(Error(e.message))};
   worker.onmessage=({data})=>{
@@ -27,15 +37,13 @@ const shipReady=new Promise((resolve,reject)=>{
       }
       return;
     }
-    if(data.stage){
-      document.querySelector('#loadStage').textContent=data.stage;
-      scanProgress.hidden=true;
-      scanPercent.value='';
+    if(data.modelProgress!==undefined){
+      showModelProgress(data.modelProgress);
       return;
     }
     worker.terminate();
     if(data.error)reject(Error(data.error));
-    else {scanAssembly(data);buildPlan(data.parts);resolve(data)}
+    else {scanAssembly(data);buildPlan(data.parts);showModelProgress(workerJobs);resolve(data)}
   };
 });
 const gpuTiming=new URLSearchParams(location.search).get('gpuTiming')==='1';
@@ -93,6 +101,7 @@ Promise.all([shipReady,rendererPromise]).then(async ([data,renderer])=>{
       instances.push(...reflections,{id:floor.id,assetId:floor.id,castShadow:false});
     }
     await renderer.setScene(assets,instances);
+    showModelProgress(workerJobs+1);
     const sceneReady=performance.now();
     renderer.setLighting(mode==='silhouette'?'unlit':'pbr');renderer.setClearColor(mode==='silhouette'?[.75,.78,.78,1]:mode==='final'?[.26,.26,.26,1]:[.027,.038,.052,1]);
     const showroom=mode==='final';
@@ -114,6 +123,7 @@ Promise.all([shipReady,rendererPromise]).then(async ([data,renderer])=>{
       }
 
     }
+    showModelProgress(workerJobs+2);
     const lightingReady=performance.now();
     const scanPresentation=showroom && hasAssemblyScan();
     renderer.setCamera({yaw:await assemblyCameraYaw(),pitch:32,distance:(options.layout??layoutIndex(seed))===8?21:7.2});
@@ -258,6 +268,10 @@ Promise.all([shipReady,rendererPromise]).then(async ([data,renderer])=>{
         orbitTick=new Promise(resolve=>requestAnimationFrame(resolve));
       } : typeof phase==='number' ? cache.capture : undefined;
       const result=await renderer.drawFrame(submitted, { overlap: spin });
+      if(first && result==='skipped'){
+        requestAnimationFrame(t=>frame(t).catch(showError));
+        return;
+      }
       if(!first && handoff && result==='rendered'){
         handoff.remove();
         handoff=undefined;
@@ -277,6 +291,7 @@ Promise.all([shipReady,rendererPromise]).then(async ([data,renderer])=>{
       if(!cache?.previewing)reportFrame(end,result,spin?'自动环绕':dragging?'拖动':typeof phase==='number'?'建立光效缓存':'场景绘制');
       if(first){
         first=false;const firstFrameMs=end-start;
+        showModelProgress(workerJobs+3);
         if(hasAssemblyScan()){
           document.querySelector('#loadStage').textContent='装甲扫描';
           scanProgress.value=0;
@@ -446,4 +461,4 @@ preset.onchange=()=>{
   else input.focus();
 };
 document.querySelector('#random').onclick=()=>regenerate(crypto.getRandomValues(new Uint32Array(1))[0],true);
-worker.postMessage({seed,options,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches});
+worker.postMessage({seed,options,reducedMotion});
