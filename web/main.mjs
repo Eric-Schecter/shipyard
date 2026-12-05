@@ -9,7 +9,7 @@ const canvas=document.querySelector('canvas'), status=document.querySelector('fo
 const loading=document.querySelector('#loading');
 const scanProgress=loading.querySelector('progress');
 const scanPercent=document.querySelector('#loadCount');
-const start=performance.now(), worker=new Worker('./worker.mjs?v=growth2',{type:'module'});
+const start=performance.now(), worker=new Worker('./worker.mjs?v=base-mesh',{type:'module'});
 const shipReady=new Promise((resolve,reject)=>{
   worker.onerror=e=>{worker.terminate();reject(Error(e.message))};
   worker.onmessage=({data})=>{

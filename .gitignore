@@ -4,3 +4,5 @@ web/vendor/.nova-install.*/
 
 node_modules/
 .DS_Store
+
+web/vendor/occt/*.wasm.gzip

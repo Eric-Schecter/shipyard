@@ -3,7 +3,10 @@ import {basePaint} from './seed.mjs';
 import {buildFleetShip} from "./fleet.mjs?v=growth2";
 // Cross sections in the XY plane, measured along the longitudinal Z axis.
 export function generate(oc,shipSeed=3701,options={}){
-  const parts=buildShip(oc,shipSeed,options);
+  return finishShip(buildShip(oc,shipSeed,options),shipSeed,options);
+}
+
+export function finishShip(parts,shipSeed,options){
   const ratio=options.ratio??1;
   if(ratio!==1){
     // Preserve viewport fit: narrow X or shorten Z to attain the requested multiplier.

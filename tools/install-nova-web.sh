@@ -22,3 +22,6 @@ tar -xzf "$cache" -C "$stage"
 if [ -d web/vendor/nova ]; then mv web/vendor/nova "$stage/previous"; fi
 mv "$stage/package" web/vendor/nova
 echo "Installed Nova Web SDK $version"
+
+# Serve a compact OCCT payload even on static hosts without transfer compression.
+gzip -9nc web/vendor/occt/opencascade.full.wasm > web/vendor/occt/opencascade.full.wasm.gzip

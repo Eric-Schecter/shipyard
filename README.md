@@ -14,6 +14,8 @@ Generate repeatable spacecraft from a seed. Choose a hull or grow one freely, th
 - **Desktop:** After installing the Web SDK above, run `npm install` and `npm start` in `desktop/web-shell`. On macOS, run `tools/build-web-desktop.sh` from the project root to build the app bundle.
 - **Presets:** To rebuild the bundled meshes and particle silhouettes after editing the generator, run `node tools/bake-web-presets.mjs` from the project root.
 
+Preset hulls can change proportions and symmetry without loading OCCT. Custom geometry loads the compressed OCCT engine on demand.
+
 ## Dependencies and reference
 
 Open CASCADE Technology (OCCT), via OpenCascade.js, lofts and triangulates the hull. Nova Web SDK 0.10.43 renders it with WebGPU. Electron 45.0.0 hosts the same interface on desktop. The separate native preview in `desktop/main.cpp` uses CMake, the Nova C++ SDK, and SDL3.

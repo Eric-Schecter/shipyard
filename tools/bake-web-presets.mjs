@@ -11,8 +11,8 @@ mkdirSync(assetDir,{recursive:true});
 const wasmBinary=readFileSync(new URL('../web/vendor/occt/opencascade.full.wasm',import.meta.url));
 const oc=await init({module:{wasmBinary}});
 for(const seed of presetSeeds){
-  const parts=batchStaticParts(generate(oc,seed));
-  writeFileSync(new URL(seed+'.points',assetDir),hullCloud(parts));
-  if(layoutIndex(seed)===8)continue; // The ark is generated live; ship only its loading silhouette.
-  writeFileSync(new URL(seed+'.json.gz',assetDir),gzipSync(JSON.stringify(parts)));
+  const parts=generate(oc,seed);
+  writeFileSync(new URL(seed+'.points',assetDir),hullCloud(batchStaticParts(structuredClone(parts))));
+  if(layoutIndex(seed)===8)continue;
+  writeFileSync(new URL(seed+'.base.json.gz',assetDir),gzipSync(JSON.stringify(parts)));
 }
