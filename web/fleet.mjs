@@ -22,15 +22,20 @@ export function buildFleetShip(seed, add, armor, circle, parts, options={}) {
   // Match beam roots to drive mounts after the complete layout is known.
   const shells=[], driveRoots=new Set();
   const rootKey=(x,y,z)=>[x,y,z].join(",");
-  function beam(x,y,z,length,w,h,dx=0,dy=0,taper=.52,bow=false){
-    const beamId=beamCount++;
-    const n=Math.floor(range(4,8));
+  function beam(x,y,z,length,w,h,dx=0,dy=0,taper=.52,bow=false,n=Math.floor(range(4,8))){
     const profile=Array.from({length:n+1},(_,i)=>{
       const t=i/n,scale=i===n?taper:i===0?.74:range(.84,1.13);
       // Flatten only the forward run; keep plan width and all seed draws intact.
       const wedge=bow?Math.max(0,(t-.60)/.40):0;
       return [z+t*length,w*scale,h*scale*(1-.72*wedge),y+t*dy-.08*h*wedge,x+t*dx];
     });
+    clad(profile,bow);
+    return profile;
+  }
+  function clad(profile,bow){
+    const beamId=beamCount++;
+    const n=profile.length-1;
+    const [z,,,y,x]=profile[0];
     const accentedMount=random()<.55; // Preserve the original trim draw and subsequent hull sequence.
     detail.shell(profile,armor,beamId);
     detail.fittings(profile,beamId);
@@ -105,6 +110,159 @@ export function buildFleetShip(seed, add, armor, circle, parts, options={}) {
     beam(0,.16,-.64,length*.86,.27,.24,0,.16,.28,true);
     for(const side of [-1,1]){
       beam(side*.61,-.08,-.74,length*.65,.28,.18,side*span*.78,-.13,.22,true);
+    }
+  }else if(layout===9 && (options.growth>=5 && options.growth<=8)){
+    const run=range(3.8,5.6),width=range(.43,.80),height=range(.28,.48);
+    const spine=beam(0,0,-run/2,run,width,height,0,0,.34,true,options.hullSteps??7);
+    engine(0,0,-run/2,height*.96);
+    if(options.growth>=6)detail.equipment(spine,armor,0);
+    const probability=(options.branchChance??20)/100,steps=options.branchSteps??4;
+    for(let i=0;i<spine.length-1;i++){
+      const [z,w,h,y,x]=spine[i].map((v,k)=>(v+spine[i+1][k])/2);
+      for(let face=0;face<armor.length;face++){
+        const [a,b]=armor[face],[c,d]=armor[(face+1)%armor.length];
+        const u=(a+c)/2,v=(b+d)/2;
+        if(options.symmetry==='mirror' && u<0)continue;
+        const span=Math.hypot((c-a)*w,(d-b)*h),depth=spine[i+1][0]-spine[i][0];
+        if(Math.max(span,depth)>4*Math.min(span,depth))continue;
+        // Key each draw to its face so increased probability only adds branches.
+        let bits=(seed^Math.imul(i+1,0x85ebca6b)^Math.imul(face+1,0xc2b2ae35))>>>0;
+        function draw(){
+          bits=(bits+0x6d2b79f5)>>>0;
+          let n=Math.imul(bits^(bits>>>15),bits|1);
+          n^=n+Math.imul(n^(n>>>7),n|61);
+          return ((n^(n>>>14))>>>0)/4294967296;
+        }
+        if(draw()>=probability)continue;
+        const nx=(b-d)*h/span,ny=(c-a)*w/span;
+        const sweep=(draw()<.5?-1:1)*(.16+.23*draw()),reach=.20+.31*draw();
+        const shrink=.68+.18*draw(),radius=Math.min(span,depth)*(.40+.15*draw());
+        if(options.growth===8){
+          // Work in the face frame: chord runs fore/aft, span follows the
+          // outward normal, and thickness runs across the mounting facet.
+          const roll=draw(), breadth=span/depth;
+          const tipChance=.08+(i===spine.length-2 || breadth<.65?.12:0);
+          const towerChance=.14+.65*Math.abs(ny);
+          const origin=[x+w*u*.93,y+h*v*.93,z];
+          const frame=([chord,thickness,out])=>[nx*out+ny*thickness,ny*out-nx*thickness,chord];
+          const station=(t,chord,thickness)=>[t*steps*reach,radius*chord,radius*thickness,0,t*steps*sweep];
+          function mounted(rows,color,finish){
+            piece(rows,color,armor,[0,0,0],finish);
+            for(const vertex of parts[parts.length-1].vertices){
+              vertex.position=frame(vertex.position).map((v,j)=>v+origin[j]);
+              vertex.normal=frame(vertex.normal);
+            }
+          }
+          if(roll<tipChance){
+            mounted([station(0,.82,.7),station(.13,.78,.63),station(.24,.37,.30),
+              station(.65,.21,.17),station(1,.045,.04)],paint,'armor');
+          }else if(draw()<towerChance){
+            const tiers=2+Math.floor(draw()*3);
+            for(let level=0;level<tiers;level++){
+              const t=level/tiers,end=(level+1)/tiers,foot=1.55*Math.pow(.68,level);
+              mounted([station(t,foot,foot*.81),station(t+.06/tiers,foot*1.06,foot*.87),
+                station(end-.14/tiers,foot*.89,foot*.72),station(end,foot*.78,foot*.65)],paint,'armor');
+              if(level+1<tiers)mounted([station(end-.13/tiers,foot*.94,foot*.77),
+                station(end-.04/tiers,foot*.91,foot*.75)],trim,'standard');
+            }
+          }else{
+            const chord=1.75+.75*draw();
+            mounted([station(0,chord,1.0),station(.19,chord*1.06,.60),
+              station(.56,chord*.79,.40),station(.84,chord*.49,.27),station(1,chord*.17,.13)],paint,'armor');
+            // Raised spar on the wing, following the taper instead of encircling it.
+            const spar=[station(.12,chord*.16,.24),station(.46,chord*.13,.16),station(.78,chord*.07,.10)];
+            for(const row of spar){row[3]=radius*(.68-.49*row[0]/(steps*reach));row[4]-=radius*chord*.28}
+            mounted(spar,trim,'standard');
+          }
+          beamCount++;
+          continue;
+        }
+        if(options.growth===7){
+          const joint=.38+.12*draw();
+          const station=(t,width,height)=>[z+sweep*steps*t,radius*width,radius*height,
+            y+h*v*.93+ny*reach*steps*t,x+w*u*.93+nx*reach*steps*t];
+          const ordered=stations=>sweep<0?[...stations].reverse():stations;
+          // Broad socket, exposed actuator, lighter outer casing and a short bare tip.
+          const socket=[station(0,1.65,1.36),station(.08,1.70,1.38),
+            station(joint-.06,1.32,1.10),station(joint,1.19,.98)];
+          const sleeve=[station(joint+.14,.94,.78),station(joint+.20,1.02,.82),
+            station(.77,.78,.64),station(.80,.52,.44),station(.90,.46,.36),station(1,.12,.10)];
+          piece(ordered(socket),paint,armor,[0,0,0],"armor");
+          piece(ordered(sleeve),paint,armor,[0,0,0],"armor");
+          piece(ordered([station(joint,.76,.59),station(joint+.14,.72,.55)]),dark);
+          for(const t of [joint+.025,joint+.085]){
+            piece(ordered([station(t,.92,.74),station(t+.026,.92,.74)]),trim);
+          }
+          detail.equipment(socket,armor,1+i*8+face,true);
+          detail.shell(ordered(sleeve.slice(0,3)),armor,beamCount++);
+          continue;
+        }
+        const profile=[[z,radius,radius*.82,y+h*v*.93,x+w*u*.93]];
+        for(let k=0;k<steps;k++){
+          const [pz,pw,ph,py,px]=profile[k];
+          profile.push([pz+sweep,pw*shrink,ph*shrink,py+ny*reach,px+nx*reach]);
+        }
+        if(options.growth===6)detail.equipment(profile,armor,1+i*8+face,true);
+        if(sweep<0)profile.reverse();
+        piece(profile,paint,armor,[0,0,0],"armor");
+        detail.shell(profile,armor,beamCount++);
+      }
+    }
+  }else if(layout===9 && (options.growth===3 || options.growth===4)){
+    const spineLength=range(3.6,5.5),width=range(.38,.78),height=range(.23,.45);
+    const spine=beam(0,0,-spineLength/2,spineLength,width,height,0,0,.28,true);
+    engine(0,0,-spineLength/2,height*.95);
+    const surfaceGrowth=options.growth===4;
+    const roots=[spine];
+    const mainCount=Math.floor(range(2,4)),total=mainCount+Math.floor(range(1,4));
+    for(let branch=0;branch<total;branch++){
+      const primary=branch<mainCount;
+      const parent=primary?spine:roots[Math.floor(range(0,roots.length))];
+      const index=primary?Math.round((.15+.68*(branch+random()*.55)/mainCount)*(parent.length-1)):
+        Math.floor(range(.16,.64)*(parent.length-1));
+      const [z,pw,ph,y,x]=parent[index];
+      const side=options.symmetry==='mirror'||random()<.5?1:-1;
+      const upright=random()<.5, direction=random()<.48?-1:1;
+      const segments=primary?7:5;
+      const length=primary?range(1.8,3.1):range(.65,1.45);
+      const lean=range(.25,.75),turn=range(-.45,.55);
+      let dx=side*(upright?.19:.82),dy=upright?.85:range(-.26,.32);
+      let station=[z,pw*range(.58,.92),ph*range(.72,1.08),y,x];
+      if(surfaceGrowth){
+        // Seat the root just inside the roof or flank so its first loft overlaps the armor.
+        if(upright)station[3]+=ph*.88;
+        else station[4]+=side*pw*.88;
+      }
+      const profile=[station];
+      for(let k=1;k<=segments;k++){
+        const t=k/segments,step=length/segments;
+        dx+=side*(upright?turn:.24)/segments;
+        dy+=(upright?.32:turn)/segments;
+        const scale=k===1?1.04:k===segments?.32:t<.55?.85:.66;
+        station=[station[0]+direction*step*(lean+t*.32),station[1]*scale,
+          station[2]*scale,station[3]+dy*step,station[4]+dx*step];
+        profile.push(station);
+      }
+      // Keep the fine tip clear of full-size service fittings.
+      const ordered=direction<0?[...profile].reverse():profile;
+      piece(ordered,paint,armor,[0,0,0],"armor");
+      const rootPanels=profile.slice(0,Math.ceil(segments*.6)+1);
+      if(direction<0)rootPanels.reverse();
+      detail.shell(rootPanels,armor,beamCount++);
+      if(surfaceGrowth && primary && branch===(seed>>>0)%mainCount){
+        // Give one main limb a lateral shoulder, clear of its fine outer tip.
+        const [az,aw,ah,ay,ax]=profile[2+(seed%2)];
+        const reach=length*.44;
+        const wing=[
+          [az,aw*.85,ah*.86,ay,ax+side*aw*.74],
+          [az+direction*.14,aw*.98,ah*.81,ay+.06,ax+side*(aw+reach*.20)],
+          [az+direction*.32,aw*.53,ah*.47,ay+.17,ax+side*(aw+reach*.56)],
+          [az+direction*.57,aw*.12,ah*.16,ay+.24,ax+side*(aw+reach)]
+        ];
+        if(direction<0)wing.reverse();
+        piece(wing,paint,armor,[0,0,0],"armor");
+      }
+      roots.push(profile);
     }
   }else if(layout===9 && options.growth===2){
     // Grow from a seed-sized central module. Its proportions, the number of

@@ -1,6 +1,6 @@
 import {surfaceCount} from './point-cloud.mjs';
 export const orbitYaw=(seconds,giant)=>giant?72+seconds*(78/4.5):48+seconds*14;
-export function particleDisplay(overlay,{seed,reduced,giant}){
+export function particleDisplay(overlay,{seed,reduced,giant,distance:cameraDistance}){
   const ctx=overlay.getContext('2d');
   let size={w:1,h:1,dpr:1},points=[],bow=1,stern=-1,yaw=48,closed=false;
   let span=1;
@@ -84,7 +84,7 @@ export function particleDisplay(overlay,{seed,reduced,giant}){
       const dy=radius*(.7*Math.sin(orbit*1.31+p.angle)+.3*Math.sin(wave*.83));
       const dz=radius*(.65*Math.sin(orbit)+.35*Math.cos(wave*1.17));
       const f=(p.x+dx)*sy+(p.z+dz)*cy;
-      const depth=(giant?21:7.2)-f*cp-(p.y+dy)*sp;
+      const depth=cameraDistance-f*cp-(p.y+dy)*sp;
       const x=((p.x+dx)*cy-(p.z+dz)*sy)/depth,y=(f*sp-(p.y+dy)*cp)/depth;
       const pulse=Math.max(0,1-Math.abs(distance)*16);
       // Arrive at the crease before the leading edge of the armor fade (distance .085).
@@ -93,12 +93,12 @@ export function particleDisplay(overlay,{seed,reduced,giant}){
       const pull=t*t*(3-2*t);
       let tx=x,ty=y;
       if(pull>0){
-        const tf=target.x*sy+target.z*cy,td=(giant?21:7.2)-tf*cp-target.y*sp;
+        const tf=target.x*sy+target.z*cy,td=cameraDistance-tf*cp-target.y*sp;
         tx=(target.x*cy-target.z*sy)/td;ty=(tf*sp-target.y*cp)/td;
       }
       const px=w*.5+(x+(tx-x)*pull)*scale;
       const py=h*.5+(y+(ty-y)*pull)*scale;
-      ctx.globalAlpha=remaining*Math.min(1,(edge?.68:.30)+gain*.14+((giant?21:7.2)-depth)*(giant?.035:.09)+pulse*.48+pull*.26);
+      ctx.globalAlpha=remaining*Math.min(1,(edge?.68:.30)+gain*.14+(cameraDistance-depth)*(giant?.035:.09)+pulse*.48+pull*.26);
       ctx.fillStyle=pulse>.28 || pull>.65?'#b9fff0':edge?'#9ed7d5':halo?'#79a8b4':'#86c5c4';
       const size=pulse>.28 || pull>.65?2.1:edge?1.35:halo?1.25+.4*gain:1.55;
       if(pull>0 && pull<1){

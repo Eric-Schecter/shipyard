@@ -10,6 +10,14 @@
 <input id="seed" name="seed" type="text" inputmode="numeric" pattern="[0-9]{1,10}" required aria-describedby="seed-help">
 <small id="seed-help">0–4294967295 的整数。种子和下列参数相同，即可复现。</small>
 <label for="layout">船型</label><select id="layout"><option value="">随种子</option><option value="-1">原型</option></select>
+<div id="growthControls" hidden>
+<div class="setting"><label for="hullSteps">主船体段数</label><output id="hullStepsValue" for="hullSteps"></output></div>
+<input type="range" id="hullSteps" min="3" max="12" value="7">
+<div class="setting"><label for="branchChance">表面分支概率</label><output id="branchChanceValue" for="branchChance"></output></div>
+<input type="range" id="branchChance" min="0" max="60" value="20">
+<div class="setting"><label for="branchSteps">侧枝挤出段数</label><output id="branchStepsValue" for="branchSteps"></output></div>
+<input type="range" id="branchSteps" min="1" max="8" value="4">
+</div>
 <label class="symmetry-setting"><span>左右对称</span><input id="symmetry" type="checkbox" checked></label>
 <div class="setting"><label for="ratio">船身长宽比</label><output for="ratio" id="ratioValue"></output><button type="button" id="ratioReset">恢复</button></div>
 <input type="range" id="ratio" min=".6" max="1.8" step=".05" value="1">

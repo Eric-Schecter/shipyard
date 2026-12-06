@@ -311,6 +311,50 @@ export function plating(parts, paint, seed, type, emission, density=1) {
       }
     }
   }
+  // Mount a few equipment bays on broad facets. Measure relief in hull units so
+  // radiators stand proud of the armor, but shrink with the face on a branch.
+  function equipment(profile,armor,id,branch=false){
+    const spans=profile.length-1;
+    for(let i=0;i<spans;i++){
+      if(branch && (i+.5)/spans>.68)break;
+      const a=profile[i],b=profile[i+1];
+      for(const face of [0,2,4,6]){
+        const key=810000+id*4096+i*32+face;
+        if(sample(key)>Math.min(.92,(branch?.64:.69)*density))continue;
+        const [p,q]=[armor[face],armor[(face+1)%armor.length]];
+        const side=[(q[0]-p[0])*(a[1]+b[1])/2,(q[1]-p[1])*(a[2]+b[2])/2,0];
+        const travel=[b[4]-a[4]+(b[1]-a[1])*(p[0]+q[0])/2,
+          b[3]-a[3]+(b[2]-a[2])*(p[1]+q[1])/2,b[0]-a[0]];
+        const normal=[-side[1]*travel[2],side[0]*travel[2],side[1]*travel[0]-side[0]*travel[1]];
+        const length=Math.hypot(...normal),sign=Math.sign(travel[2]);
+        if(length<.018 || !sign)continue;
+        const depth=Math.min(.19,Math.hypot(...side)*.27,Math.hypot(...travel)*.32);
+        function surface(u,v,d){
+          const [z,w,h,y,x]=a.map((n,j)=>n+(b[j]-n)*v);
+          const point=[x+w*(p[0]+(q[0]-p[0])*u),y+h*(p[1]+(q[1]-p[1])*u),z];
+          return point.map((n,j)=>n+normal[j]*sign*d/length);
+        }
+        // shoe expects increasing longitudinal coordinates for outward winding.
+        const map=(u,v,d)=>surface(u,sign<0?1-v:v,d);
+        const center=.46+.12*sample(key+8);
+        const base=depth*.46;
+        shoe(map,center,.50,.38,.40,base,'recess');
+        const deck=(u,v,d)=>map(u,v,d+base*.95);
+        if(sample(key+11)<.54){
+          const count=3+Math.floor(sample(key+13)*3);
+          for(let n=0;n<count;n++)
+            shoe(deck,center,.24+.52*n/(count-1),.29,.033,depth*(.72+.23*Math.sin(Math.PI*n/(count-1))),'alloy');
+          shoe(deck,center-.30,.50,.027,.30,depth*.63,'ivory');
+        }else{
+          shoe(deck,center-.12,.5,.16,.29,depth*.94,'ivory');
+          shoe(deck,center+.17,.40,.088,.18,depth*.58,'panel');
+          shoe(deck,center+.17,.71,.095,.042,depth*.36,'amber');
+          const cap=(u,v,d)=>deck(u,v,d+depth*.92);
+          for(const v of [.39,.53,.67])shoe(cap,center-.12,v,.10,.018,depth*.10,'alloy');
+        }
+      }
+    }
+  }
   function finish(){
     const special={
       pipeAlloy:['alloy','pipe'], pipeTrim:['amber','pipe'],
@@ -330,5 +374,5 @@ export function plating(parts, paint, seed, type, emission, density=1) {
       placements:[[0,0,0]],emissive:glow[id]??[0,0,0]});
     }
   }
-  return {course,engine,shell,fittings,finish};
+  return {course,engine,shell,fittings,equipment,finish};
 }

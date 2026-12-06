@@ -15,7 +15,8 @@ let ratio=Number(params.get('ratio'));
 if(ratio<.6 || ratio>1.8 || !Number.isFinite(ratio))ratio=1;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const giant=layout===8;
-const config={giant,seed,reduced};
+export const assemblyDistance=giant?21:layout===9 && ['3','4','5','6','7','8'].includes(params.get('growth'))?12:7.2;
+const config={giant,seed,reduced,distance:assemblyDistance};
 let worker,update,visibleSince=Infinity,exact=false,closed=false,mask,skipRequested=false,yaw=48;
 if(overlay.transferControlToOffscreen && window.Worker){
   worker=new Worker('./assembly-particle-worker.mjs?v=scan-handoff',{type:'module'});

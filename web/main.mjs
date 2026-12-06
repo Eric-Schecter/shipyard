@@ -1,6 +1,6 @@
 import {buildPlan,updateBearing} from './editions.mjs?v=controls3';
 import {idleGlow,glowCachePixelBudget} from './idle-glow.mjs?v=compositor4';
-import {scanAssembly,endAssembly,assemblyCameraYaw,revealAssembly,hasAssemblyScan} from './assembly.mjs?v=scan-handoff';
+import {scanAssembly,endAssembly,assemblyDistance,assemblyCameraYaw,revealAssembly,hasAssemblyScan} from './assembly.mjs?v=scan-handoff';
 import {layoutIndex,shipName,layouts,basePaint,customPaint,paintHex} from './seed.mjs';
 import {stageFloor} from './stage.mjs';
 import {finishes} from './finishes.mjs';
@@ -131,7 +131,7 @@ Promise.all([shipReady,rendererPromise]).then(async ([data,renderer])=>{
     showModelProgress(workerJobs+2);
     const lightingReady=performance.now();
     const scanPresentation=showroom && hasAssemblyScan();
-    renderer.setCamera({yaw:assemblyCameraYaw(),pitch:32,distance:(options.layout??layoutIndex(seed))===8?21:7.2});
+    renderer.setCamera({yaw:assemblyCameraYaw(),pitch:32,distance:assemblyDistance});
     // The showroom uses reflected geometry below a translucent floor. Keep its
     // camera on the viewing side, including at maximum orbit distance.
     renderer.enableOrbitControls(showroom ? {onChange(camera){
@@ -358,7 +358,19 @@ symmetry.checked=savedSymmetry!=='original' && savedSymmetry!=='offset';
 if(savedSymmetry==='offset')options.symmetry='offset';
 else if(symmetry.checked)options.symmetry='mirror';
 if(layout.value!=='')options.layout=Number(layout.value);
-if(options.layout===9 && params.get('growth')==='2')options.growth=2;
+if(options.layout===9 && ['2','3','4','5','6','7','8'].includes(params.get('growth')))options.growth=Number(params.get('growth'));
+const growthKeys=['hullSteps','branchChance','branchSteps'];
+function showGrowthControls(){field('growthControls').hidden=layout.value!=='9'}
+layout.addEventListener('change',showGrowthControls);
+showGrowthControls();
+for(const key of growthKeys){
+  const control=field(key),raw=params.get(key),value=Number(raw);
+  if(options.growth>=5 && raw && Number.isInteger(value) && value>=Number(control.min) && value<=Number(control.max))control.value=raw;
+  if(options.growth>=5)options[key]=Number(control.value);
+  const update=()=>field(key+'Value').textContent=control.value+(key==='branchChance'?'%':'');
+  control.oninput=update;
+  update();
+}
 const title=options.layout==null?shipName(seed):layouts[options.layout]??'原型';
 field('current').textContent=title;
 field('serial').textContent=String(seed);
@@ -384,9 +396,9 @@ field('colorReset').onclick=()=>{picked=null;refreshColor()};
 refreshColor();
 // Snapshot the generated configuration before the form can be edited.
 const generated=new URLSearchParams({seed:String(seed)});
-if(options.growth===2)generated.set('growth','2');
+if(options.growth)generated.set('growth',String(options.growth));
 if(options.layout!==undefined)generated.set('layout',String(options.layout));
-for(const key of ['ratio','density'])if(options[key]!==undefined)generated.set(key,String(options[key]));
+for(const key of ['ratio','density',...growthKeys])if(options[key]!==undefined)generated.set(key,String(options[key]));
 if(options.symmetry)generated.set('symmetry',options.symmetry);
 if(picked)generated.set('color',picked.slice(1).toLowerCase());
 const prefix='shipyard.favorite.v1:';
@@ -433,8 +445,12 @@ function regenerate(value,randomize=false){
   const url=new URL(location.href);
   url.searchParams.set('seed',String(value));
   const selectedLayout=layout.value || (randomize?'9':'');
-  if(selectedLayout==='9')url.searchParams.set('growth','2');
+  if(selectedLayout==='9')url.searchParams.set('growth','8');
   else url.searchParams.delete('growth');
+  for(const key of growthKeys){
+    if(selectedLayout==='9')url.searchParams.set(key,field(key).value);
+    else url.searchParams.delete(key);
+  }
   for(const [key,v] of Object.entries({layout:selectedLayout,symmetry:symmetry.checked?'mirror':'original',ratio:field('ratio').value,density:field('density').value,color:picked?.slice(1)})){
     if(!v || ((key==='ratio'||key==='density') && Number(v)===1))url.searchParams.delete(key);
     else url.searchParams.set(key,v);
@@ -453,7 +469,7 @@ preset.onchange=()=>{
   if(preset.value.startsWith(prefix)){
     const saved=new URLSearchParams(preset.value.slice(prefix.length));
     const url=new URL(location.href);
-    for(const key of ['seed','layout','growth','symmetry','ratio','density','color']){
+    for(const key of ['seed','layout','growth','symmetry','ratio','density','color',...growthKeys]){
       if(saved.has(key))url.searchParams.set(key,saved.get(key));
       else url.searchParams.delete(key);
     }
