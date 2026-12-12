@@ -316,6 +316,9 @@ Promise.all([shipReady,rendererPromise]).then(async ([data,renderer])=>{
         loading.hidden=true;
         shipReadyToSave=true;refreshFavorites();
         const exportButton=document.querySelector('#exportShip');
+        const editButton=field('editShip');
+        editButton.disabled=false;
+        editButton.onclick=()=>openEditor(editButton,data.parts,seed);
         exportButton.disabled=false;
         exportButton.onclick=async()=>{
           exportButton.disabled=true;
@@ -483,3 +486,39 @@ preset.onchange=()=>{
 };
 document.querySelector('#random').onclick=()=>regenerate(crypto.getRandomValues(new Uint32Array(1))[0],true);
 worker.postMessage({seed,options,reducedMotion});
+
+function openEditor(button,parts,seed){
+  const local=location.hostname==='127.0.0.1' && params.get('editor')==='local';
+  const editor=new URL(local?'http://127.0.0.1:5173/':'https://eric-schecter.github.io/nova-editor/');
+  editor.searchParams.set('shipyard',location.origin);
+  const popup=window.open(editor.href,'_blank');
+  if(!popup){
+    button.textContent='请允许弹窗后重试';
+    return;
+  }
+  button.disabled=true;
+  button.textContent='正在连接 Nova Editor…';
+  function finish(label){
+    clearTimeout(timeout);
+    window.removeEventListener('message',send);
+    button.disabled=false;
+    button.textContent=label;
+  }
+  async function send(event){
+    if(event.origin!==editor.origin || event.source!==popup || event.data?.type!=='nova-editor-ready')return;
+    window.removeEventListener('message',send);
+    clearTimeout(timeout);
+    try{
+      const {shipFile}=await import('./export-gltf.mjs');
+      const file=await shipFile(parts,seed);
+      if(file.size>128*1024*1024)return finish('模型超过 128 MiB');
+      if(popup.closed)return finish('在线编辑');
+      popup.postMessage({type:'shipyard-model',file},editor.origin);
+      finish('在线编辑');
+    }catch{
+      finish('传输失败，点击重试');
+    }
+  }
+  const timeout=setTimeout(()=>finish('编辑器未连接，点击重试'),30000);
+  window.addEventListener('message',send);
+}

@@ -1,6 +1,6 @@
 import {finishes} from './finishes.mjs';
 
-export async function exportShip(parts,seed){
+export async function shipFile(parts,seed){
   const doc={
     asset:{version:'2.0',generator:'Shipyard'},scene:0,scenes:[{nodes:[]}],
     nodes:[],meshes:[],materials:[],accessors:[],bufferViews:[]
@@ -52,9 +52,14 @@ export async function exportShip(parts,seed){
     reader.readAsDataURL(new Blob(chunks,{type:'application/octet-stream'}));
   });
   doc.buffers=[{byteLength:offset,uri}];
+  return new File([JSON.stringify(doc)],'ship-'+seed+'.gltf',{type:'model/gltf+json'});
+}
+
+export async function exportShip(parts,seed){
+  const file=await shipFile(parts,seed);
   const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([JSON.stringify(doc)],{type:'model/gltf+json'}));
-  link.download='ship-'+seed+'.gltf';
+  link.href=URL.createObjectURL(file);
+  link.download=file.name;
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30_000);
 }

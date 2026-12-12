@@ -40,7 +40,11 @@ async function start() {
   });
   window = new BrowserWindow({ title: 'Shipyard Studio', width: 1000, height: 663,
     useContentSize: true, backgroundColor: '#181a18', webPreferences: { sandbox: true } });
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    const editor = new URL('https://eric-schecter.github.io/nova-editor/');
+    editor.searchParams.set('shipyard', origin);
+    return { action: url === editor.href ? 'allow' : 'deny' };
+  });
   window.webContents.on('will-navigate', (event, url) => {
     if (new URL(url).origin !== origin) event.preventDefault();
   });
